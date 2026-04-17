@@ -1,0 +1,56 @@
+# =========================
+# PYTHON
+# =========================
+# Archivos compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# =========================
+# DJANGO
+# =========================
+# Base de datos local (nunca se sube al repo para no pisar datos)
+db.sqlite3
+db.sqlite3-journal
+
+# Archivos estáticos y multimedia subidos por los usuarios
+/media/
+/staticfiles/
+/static_root/
+
+# =========================
+# ENTORNOS VIRTUALES
+# =========================
+# Ignorar las carpetas donde se instalan las librerías
+venv/
+env/
+.venv/
+ENV/
+
+# =========================
+# VARIABLES DE ENTORNO Y SEGURIDAD (¡MUY IMPORTANTE!)
+# =========================
+# Aquí están tus contraseñas, tokens y claves de la base de datos
+.env
+.env.local
+.env.dev
+.env.prod
+
+# =========================
+# IDEs Y SISTEMA OPERATIVO
+# =========================
+# Archivos de configuración de VS Code
+.vscode/
+
+# Archivos temporales de Windows y macOS
+Thumbs.db
+.DS_Store
+__MACOSX/
+
+# =========================
+# LOGS Y CACHÉ
+# =========================
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
