@@ -35,7 +35,6 @@ from tickets.views import TicketViewSet
 from tickets import views as tickets_views
 from users import views as users_views
 
-# 2. CONFIGURAR EL ROUTER
 router = DefaultRouter()
 # Esto crea automáticamente las rutas: GET /tickets/, POST /tickets/, GET /tickets/{id}/...
 router.register(r'tickets', TicketViewSet, basename='ticket')
