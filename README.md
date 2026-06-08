@@ -1,17 +1,18 @@
-# TicketAI: Sistema de Gestión y Extracción Automática de Tickets
+# DataTicket - Backend API
 
-Plataforma integral basada en microservicios para la digitalización y gestión de gastos mediante Inteligencia Artificial. El sistema automatiza la extracción de datos clave de tickets y facturas (empresa, CIF, importes, fechas) utilizando modelos avanzados de procesamiento de documentos, facilitando el control financiero tanto personal como en grupos supervisados.
+Servidor backend y núcleo transaccional de la plataforma DataTicket. Este repositorio contiene la API RESTful encargada de la lógica de negocio, el control de acceso y la persistencia de datos del sistema de digitalización de gastos. Su función principal es actuar como orquestador seguro entre las interfaces de cliente (Web/Android), el proveedor de almacenamiento multimedia y el módulo de Inteligencia Artificial.
 
 ## Descripción General
 
-TicketAI es un ecosistema diseñado para simplificar la gestión de gastos. El flujo principal comienza con la subida de una imagen de un ticket, la cual es procesada por un microservicio de IA que devuelve los datos estructurados. Estos datos se almacenan en un backend robusto que permite la gestión de usuarios, roles (Usuario/Supervisor) y la creación de grupos de trabajo para la validación y seguimiento de gastos.
+Desarrollada con Django y Django REST Framework (DRF), esta API actúa como el puente central de la arquitectura de la plataforma. En lugar de procesar los modelos neuronales directamente, el backend gestiona de forma segura el ciclo de vida de la información a través de las siguientes responsabilidades clave:
 
-- **¿Qué hace?**: Digitaliza documentos físicos, extrae información contable automáticamente y permite la gestión centralizada de los mismos.
-- **Entradas principales**: Archivos de imagen (JPG, PNG) enviados a través del servicio de inferencia.
-- **Salidas esperadas**: 
-  - Datos estructurados en formato JSON (empresa, total, fecha, número de factura, CIF, IGIC, base imponible).
-  - Imagen anotada con las entidades detectadas resaltadas visualmente.
-- **Caso de uso**: Orientado a la automatización de notas de gastos corporativas, donde los empleados suben sus tickets y los supervisores validan la información de forma agrupada.
+Autenticación y Control de Acceso: Gestión del registro de usuarios y control de sesiones sin estado mediante JSON Web Tokens (JWT). Para maximizar la seguridad contra ataques XSS, los tokens se transportan de forma exclusiva a través de HttpOnly Cookies.
+
+Gestión Documental y Orquestación: Exposición de endpoints para la recepción segura de archivos multimedia (multipart/form-data). La API intercepta la imagen, delega su almacenamiento en la nube (Cloudinary) para aligerar la carga del servidor, y coordina la petición al módulo de IA para recibir el JSON estructurado con la información del ticket.
+
+Persistencia y Lógica Relacional: Mapeo y almacenamiento de los datos extraídos en una base de datos PostgreSQL. Administra entidades complejas como perfiles de usuario extendidos, solicitudes de elevación de privilegios (Role Requests) e invitaciones a grupos de trabajo.
+
+Motor Analítico Ligero: En lugar de enviar grandes volúmenes de datos en crudo al cliente, la API cuenta con endpoints específicos que utilizan funciones de agregación del ORM de Django (como Sum). Esto permite calcular totales mensuales, segmentación por empresas y gastos por equipo directamente en la base de datos, entregando respuestas JSON altamente optimizadas para renderizar los dashboards.
 
 ## Requisitos de Instalación
 
@@ -57,15 +58,15 @@ ProyectoTFG/
 3. **Configurar el modelo de IA**:
    El microservicio de IA requiere los pesos del modelo LayoutLMv3 entrenado. Asegúrate de que la ruta `MODEL_PATH` en `FastApi_main.py` apunte al directorio correcto o ajusta el archivo para que cargue desde una carpeta local del proyecto (p. ej., `./models/BestModel`).
 
-4. **Levantar el sistema con Docker**:
+4. **Levantar el sistema**:
    ```bash
-   docker-compose up --build
+   python manage.py runserver localhost:8000
    ```
-   Este comando levantará los servicios de base de datos (PostgreSQL), el microservicio de IA, el backend de Django y el frontend.
+   Este comando levantará los servicios del backend pudiendo hacer uso de la API
 
 5. **Acceso**:
    - Backend API: `http://localhost:8000`
-   - Frontend: `http://localhost` (según configuración de Nginx en Docker)
+   - Frontend: `http://localhost:4200`
    - FastAPI (IA): `http://localhost:8002`
 
 ## Información sobre el Deploy
