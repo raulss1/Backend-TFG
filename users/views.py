@@ -45,10 +45,7 @@ class ConfirmEmailView(View):
         status = 'success' if success else 'error'
 
         if is_mobile:
-            # Construir la URL del deep link manualmente
             deep_link = f"miapp://confirmar-correo/{status}"
-            # HttpResponseRedirect normal bloquea custom schemes,
-            # así que devolvemos una página HTML que redirige
             return HttpResponse(f"""
                 <html>
                 <head>
@@ -74,7 +71,6 @@ def create_group(request):
             status=status.HTTP_403_FORBIDDEN
         )
 
-    # 2. Obtenemos el nombre del grupo que Angular nos enviará
     group_name = request.data.get('name')
     
     if not group_name:
@@ -83,7 +79,6 @@ def create_group(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # 3. Creamos el grupo (corrigiendo el typo de 'supervidor')
     grupo_creado = TicketGroup.objects.create(
         name=group_name,
         supervisor=request.user
@@ -158,7 +153,6 @@ def group_invitation(request):
 @permission_classes([IsAuthenticated])
 def get_supervisor_dashboard_data(request):
     
-    # 1. Verificamos que sea supervisor
     if not hasattr(request.user, 'profile') or request.user.profile.role != 'supervisor':
         return Response({"error": "Acceso denegado."}, status=status.HTTP_403_FORBIDDEN)
 
@@ -166,20 +160,17 @@ def get_supervisor_dashboard_data(request):
 
     if not miembros_equipo.exists():
          return Response({"mensaje": "Aún no tienes miembros en tus grupos.", "raw_data": [], "chart_data": []})
-
-    # 3. Obtenemos TODOS los gastos de esos miembros
+    
     gastos_equipo = tickets_models.Ticket.objects.filter(user__in=miembros_equipo)
 
-    # 4. PREPARAMOS LOS DATOS PARA LA TABLA (Raw Data)
     gastos_serializados = tickets_serializers.TicketSerializer(gastos_equipo, many=True).data
 
     datos_grafica = gastos_equipo.values(
-        'user__username' # Queremos el nombre del usuario
+        'user__username'
     ).annotate(
         total_gastado=Sum('total')
-    ).order_by('-total_gastado') # Los ordenamos del que más gasta al que menos
+    ).order_by('-total_gastado')
 
-    # 6. Enviamos el paquete completo a Angular
     return Response({
         "raw_data": gastos_serializados,
         "chart_data": list(datos_grafica)
@@ -191,16 +182,13 @@ def get_group_details(request, group_uuid):
 
     grupo = get_object_or_404(TicketGroup, uuid=group_uuid)
     
-    # Seguridad: Solo el supervisor (o los miembros) deberían poder ver esto
     if grupo.supervisor != request.user and request.user not in grupo.members.all():
         return Response({"error": "No tienes permiso para ver este grupo."}, status=status.HTTP_403_FORBIDDEN)
         
-    # Preparamos los datos para enviarlos a Angular
     datos_grupo = {
         "uuid": grupo.uuid,
         "name": grupo.name,
         "supervisor": grupo.supervisor.username,
-        # Sacamos una lista con los datos básicos de cada miembro
         "members": [
             {
                 "id": miembro.id, 
@@ -224,7 +212,6 @@ def get_roles_request(request):
 
     role_requests = RoleRequest.objects.filter(status='PENDING')
     
-    # 2. Pasamos el queryset al serializador (con many=True porque son varias)
     serializer = RoleRequestSerializer(role_requests, many=True)
     return Response(serializer.data)
 
@@ -249,31 +236,25 @@ def count_roles_request(request):
 @api_view(['PATCH'])
 @permission_classes([IsAdminUser])
 def accept_role_request(request):
-    # 1. Extraemos el ID que Angular nos envía en el body (ej: { "id": 5 })
     request_id = request.data.get('id')
 
     if not request_id:
         return Response({"error": "Falta el ID de la solicitud."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 2. Buscamos la solicitud (get_object_or_404 evita que el servidor explote si el ID no existe)
     role_request = get_object_or_404(RoleRequest, id=request_id)
 
-    # 3. Verificamos que no esté ya aceptada (opcional pero recomendado)
     if role_request.status == 'accepted':
         return Response({"error": "Esta solicitud ya fue aceptada previamente."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 4. Cambiamos el estado de la solicitud y guardamos
     role_request.status = 'APPROVED'
     role_request.admin_note = "¡Felicidades! Bienvenido al equipo."
     role_request.save()
 
-    # 5. ¡LA MAGIA! Convertimos al usuario en supervisor
     usuario_solicitante = role_request.user
     
     usuario_solicitante.profile.role = 'supervisor'
     usuario_solicitante.profile.save()
 
-    # 6. Devolvemos la confirmación a Angular
     return Response(
         {"message": "Solicitud aprobada y permisos actualizados correctamente."}, 
         status=status.HTTP_200_OK
@@ -287,14 +268,11 @@ def reject_role_request(request):
     if not request_id:
         return Response({"error": "Falta el ID de la solicitud."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 2. Buscamos la solicitud (get_object_or_404 evita que el servidor explote si el ID no existe)
     role_request = get_object_or_404(RoleRequest, id=request_id)
 
-    # 3. Verificamos que no esté ya aceptada (opcional pero recomendado)
     if role_request.status == 'accepted':
         return Response({"error": "Esta solicitud ya fue aceptada previamente."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 4. Cambiamos el estado de la solicitud y guardamos
     role_request.status = 'REJECTED'
     role_request.admin_note = "Disculpa las molestias, su solicitud no ha sido aprobada."
     role_request.save()
@@ -304,29 +282,23 @@ def reject_role_request(request):
         status=status.HTTP_200_OK
     )
 
-@api_view(['PATCH']) # Usamos PATCH porque estamos actualizando un dato existente
-@permission_classes([IsAuthenticated]) # Protegemos la ruta
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
 def save_profile_image(request):
-    
-    # 1. Extraemos el archivo físico que nos manda Angular
-    # (Asumimos que desde Angular lo enviaremos con el nombre 'image')
+
     nueva_imagen = request.FILES.get('image')
 
     if not nueva_imagen:
         return Response({"error": "No se detectó ninguna imagen en la petición."}, status=400)
 
-    # 2. Obtenemos el perfil del usuario que hace la petición
-    # (Como usamos related_name='profile', es tan fácil como esto)
     perfil = request.user.profile
 
-    # 3. Le asignamos la nueva foto y GUARDAMOS
-    # Al hacer .save(), Django se encarga de subirla a Cloudinary automáticamente
     perfil.image = nueva_imagen
     perfil.save()
 
     return Response({
         "mensaje": "Imagen guardada con éxito", 
-        "nueva_url": perfil.image.url # Opcional: le devolvemos la nueva URL a Angular
+        "nueva_url": perfil.image.url
     }, status=200)
 
 @api_view(['PATCH'])
@@ -345,12 +317,10 @@ def save_profile_info(request):
     }, status=200)
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated]) # Cualquier usuario logueado
+@permission_classes([IsAuthenticated])
 def get_user_invitations(request):
-    # Buscamos las invitaciones donde el usuario invitado sea el que hace la petición
     invitations = GroupInvitation.objects.filter(invited_user=request.user, status='PENDING')
     
-    # Asumimos que crearás un GroupInvitationSerializer
     serializer = GroupInvitationSerializer(invitations, many=True)
     return Response(serializer.data)
 
@@ -368,18 +338,14 @@ def accept_group_invitation(request):
     if not invitation_id:
         return Response({"error": "Falta el ID de la invitación."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # OJO: Filtramos por 'invited_user=request.user' para que nadie pueda aceptar una invitación que no es suya
     invitation = get_object_or_404(GroupInvitation, id=invitation_id, invited_user=request.user)
 
     if invitation.status != 'PENDING':
         return Response({"error": "Esta invitación ya ha sido procesada previamente."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 1. Cambiamos el estado de la invitación
     invitation.status = 'ACCEPTED'
     invitation.save()
 
-    # 2. ¡LA MAGIA! Añadimos al usuario al grupo
-    # Como usamos un ManyToManyField en members, usamos el método .add()
     invitation.group.members.add(request.user)
 
     return Response(
@@ -400,7 +366,6 @@ def reject_group_invitation(request):
     if invitation.status != 'PENDING':
         return Response({"error": "Esta invitación ya ha sido procesada previamente."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Solo cambiamos el estado, no añadimos al usuario al grupo
     invitation.status = 'REJECTED'
     invitation.save()
 
@@ -412,22 +377,18 @@ def reject_group_invitation(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_user_groups(request):
-    # 1. Traemos los grupos donde este usuario es el JEFE (supervisor)
     grupos_supervisados = TicketGroup.objects.filter(supervisor=request.user)
     
-    # 2. Traemos los grupos donde este usuario es un EMPLEADO (miembro)
     grupos_unidos = TicketGroup.objects.filter(members=request.user)
     
-    # 3. Serializamos ambos por separado
     datos_supervisados = TicketGroupSerializer(grupos_supervisados, many=True).data
     datos_unidos = TicketGroupSerializer(grupos_unidos, many=True).data
     
-    # 4. Los enviamos en un diccionario organizado
     return Response({
         "supervised": datos_supervisados,
         "joined": datos_unidos
     }, status=status.HTTP_200_OK)
 
 def get_csrf_token(request):
-    token = get_token(request)  # Esto fuerza la generación y envío de la cookie
+    token = get_token(request)
     return JsonResponse({'csrfToken': token})

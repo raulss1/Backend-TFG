@@ -14,7 +14,6 @@ class Base64OrImageField(serializers.ImageField):
             ext = format.split('/')[-1]
             data = ContentFile(base64.b64decode(imgstr), name=f"{uuid.uuid4()}.{ext}")
         
-        # Si no es string, DRF lo tratará como un archivo normal (Angular/FormData)
         return super().to_internal_value(data)
 
 class TicketSerializer(serializers.ModelSerializer):
@@ -23,7 +22,6 @@ class TicketSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Ticket
-        # 1. Definimos qué campos queremos exponer en la API
         fields = [
             'uuid',
             'id', 
@@ -37,8 +35,6 @@ class TicketSerializer(serializers.ModelSerializer):
             'invoice_number',
         ]
         
-        # 2. Campos que el usuario NO debe rellenar manualmente
-        # El usuario solo sube la imagen, la IA y Django rellenan el resto.
         read_only_fields = ('uuid', 'id', 'user')
 
     # Opcional: Validación extra para asegurar que se sube una imagen

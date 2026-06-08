@@ -7,11 +7,9 @@ import base64
 from django.core.files.base import ContentFile
 import os
 
-# Ajusta la URL si es necesario
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL",
      "http://localhost:8002/predict/")
 
-# --- FUNCIONES DE LIMPIEZA ---
 
 def limpiar_texto_general(texto):
     """
@@ -23,8 +21,6 @@ def limpiar_texto_general(texto):
     
     texto_str = str(texto)
     
-    # 1. Regex para eliminar prefijos comunes (Case Insensitive)
-    # Elimina: 'cif', 'nif', 'factura', 'nº', 'numero', 'date', etc. seguido de cualquier separador
     patron_prefijos = r'(?i)^(?:cif|nif|factura|invoice|nº|num|numero|fecha|date|total|base|igic|simplificada)\W*'
     texto_limpio = re.sub(patron_prefijos, '', texto_str)
     
@@ -38,21 +34,16 @@ def limpiar_numero(texto):
     if not texto:
         return None
 
-    # 1. Primero quitamos prefijos de texto si los hubiera
     texto = limpiar_texto_general(texto)
 
-    # 2. Eliminar todo lo que NO sea dígito, punto o coma (quita €, $, letras)
     texto_limpio = re.sub(r'[^\d.,-]', '', str(texto))
 
     try:
-        # 3. Normalizar separadores (El problema del 1.200,50 vs 1,200.50)
-        # Si hay coma y punto, asumimos que el punto es miles y la coma decimal (formato español)
         if ',' in texto_limpio and '.' in texto_limpio:
-            texto_limpio = texto_limpio.replace('.', '') # Quitar miles
-            texto_limpio = texto_limpio.replace(',', '.') # Coma a punto
+            texto_limpio = texto_limpio.replace('.', '')
+            texto_limpio = texto_limpio.replace(',', '.')
         elif ',' in texto_limpio:
-            texto_limpio = texto_limpio.replace(',', '.') # Coma a punto
-            
+            texto_limpio = texto_limpio.replace(',', '.')            
         return float(texto_limpio)
     except ValueError:
         return None
@@ -89,14 +80,12 @@ def limpiar_fecha(texto):
 
 def procesar_ticket_con_ia(imagen_archivo):
     try:
-        # 1. Preparar archivo para envío (desde memoria)
         nombre_archivo = imagen_archivo.name
         tipo_mime = imagen_archivo.content_type or 'image/jpeg'
         
-        # Reiniciamos el puntero del archivo por seguridad
         imagen_archivo.seek(0)
 
-        print(f"🤖 Enviando a IA desde memoria: {nombre_archivo}...")
+        print(f"Enviando a IA desde memoria: {nombre_archivo}...")
         
         files = {'file': (nombre_archivo, imagen_archivo, tipo_mime)}
         response = requests.post(AI_SERVICE_URL, files=files)
@@ -109,14 +98,11 @@ def procesar_ticket_con_ia(imagen_archivo):
             datos_ia = json_resp.get('data', {})
             imagen_b64 = json_resp.get('annotated_image')
 
-            # 2. Convertir el Base64 de la IA a un archivo de Django
             if imagen_b64:
                 img_data = base64.b64decode(imagen_b64)
-                # Creamos el archivo final en memoria
                 archivo_final = ContentFile(img_data, name=nombre_archivo)
-                print("🎨 Imagen procesada recibida correctamente.")
+                print("Imagen procesada recibida correctamente.")
 
-            # 3. Preparar los datos limpios
             datos_extraidos = {
                 'company_name': limpiar_texto_general(datos_ia.get('company')),
                 'cif': limpiar_texto_general(datos_ia.get('cif')),
@@ -129,9 +115,9 @@ def procesar_ticket_con_ia(imagen_archivo):
             }
             return datos_extraidos
         else:
-            print(f"❌ Error API IA: {response.status_code}")
+            print(f"Error API IA: {response.status_code}")
             return None
 
     except Exception as e:
-        print(f"❌ Error procesando en memoria: {e}")
+        print(f"Error procesando en memoria: {e}")
         return None
