@@ -1,5 +1,45 @@
 # DataTicket - Backend API
 
+<div align="center">
+
+[![ULPGC](https://img.shields.io/badge/ULPGC-TFG%202025--2026-004B97)](https://www.ulpgc.es/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
+[![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)](https://www.docker.com/)
+
+**DataTicket** es una plataforma integral para la digitalización y auditoría de gastos, combinando el procesamiento de lenguaje natural y visión artificial (LayoutLMv3) para la extracción automática de datos a partir de tickets y facturas.
+
+</div>
+
+---
+
+## Trabajo de Fin de Grado (TFG)
+
+Este repositorio contiene el código fuente del siguiente **Trabajo de Fin de Grado (TFG)**:
+
+> **Sistema de digitalización y gestión automatizada de tickets mediante Inteligencia Artificial**
+
+| | |
+|---|---|
+| **Universidad** | [Universidad de Las Palmas de Gran Canaria (ULPGC)](https://www.ulpgc.es/) |
+| **Titulación** | Grado en Ingeniería Informática |
+| **Escuela** | Escuela de Ingeniería Informática (EII) |
+| **Curso académico** | 2025–2026 |
+
+### Autor
+
+| Nombre | GitHub |
+|------|--------|
+| Raúl Sánchez | https://github.com/raulss1 |
+
+### Tutores
+
+| Nombre |
+|------|
+| Nelson Monzón López |
+| Ilie Cordero |
+
+---
+
 Servidor backend y núcleo transaccional de la plataforma DataTicket. Este repositorio contiene la API RESTful encargada de la lógica de negocio, el control de acceso y la persistencia de datos del sistema de digitalización de gastos. Su función principal es actuar como orquestador seguro entre las interfaces de cliente (Web/Android), el proveedor de almacenamiento multimedia y el módulo de Inteligencia Artificial.
 
 ## Descripción General
