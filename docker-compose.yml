@@ -1,0 +1,39 @@
+# Levanta PostgreSQL + API Django. Las credenciales se leen de .env
+# (copia .env.example a .env y rellénalo antes de arrancar).
+#
+# El microservicio de IA (FastAPI + LayoutLMv3) no forma parte de este
+# repositorio: configura su URL con AI_SERVICE_URL en .env.
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Define DB_NAME en .env}
+      POSTGRES_USER: ${DB_USER:?Define DB_USER en .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      # Dentro de la red de Docker la base de datos es el servicio "db"
+      DB_HOST: db
+      DB_PORT: "5432"
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      # Permite llegar a servicios del host (p. ej. el túnel a la IA) en Linux
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

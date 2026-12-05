@@ -1,0 +1,14 @@
+# Nunca copiar secretos ni entornos locales a la imagen
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+.git/
+.github/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+db.sqlite3
+media/
