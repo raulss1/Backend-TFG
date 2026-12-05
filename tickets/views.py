@@ -10,7 +10,6 @@ from .models import Ticket
 from users import models as users_models
 from .serializers import TicketSerializer
 from .utils import procesar_ticket_con_ia
-import pandas as pd
 
 class TicketViewSet(viewsets.ModelViewSet):
     serializer_class = TicketSerializer
