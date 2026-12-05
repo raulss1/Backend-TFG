@@ -1,3 +1,4 @@
+import base64
 import datetime
 import uuid
 from decimal import Decimal
@@ -136,6 +137,32 @@ class TestTicketUpload:
         ticket = Ticket.objects.get(uuid=response.data['uuid'])
         assert ticket.company_name is None
         assert ticket.total is None
+        assert ticket.image
+
+
+    def test_upload_requires_an_image(self, auth_client):
+        with mock.patch('tickets.views.procesar_ticket_con_ia') as ai:
+            response = auth_client.post('/api/tickets/', {}, format='multipart')
+
+        assert response.status_code == 400
+        assert 'image' in response.data
+        ai.assert_not_called()
+        assert Ticket.objects.count() == 0
+
+    def test_upload_accepts_base64_image_from_mobile_app(self, auth_client, user, ticket_image):
+        # La app Android envía la imagen anotada como data URI en un JSON
+        data_uri = 'data:image/jpeg;base64,' + base64.b64encode(ticket_image.read()).decode()
+
+        response = auth_client.post(
+            '/api/tickets/',
+            {'image': data_uri, 'company_name': 'Spar', 'total': '3.20'},
+            format='json',
+        )
+
+        assert response.status_code == 201, response.data
+        ticket = Ticket.objects.get(uuid=response.data['uuid'])
+        assert ticket.user == user
+        assert ticket.company_name == 'Spar'
         assert ticket.image
 
 

@@ -17,7 +17,8 @@ class Base64OrImageField(serializers.ImageField):
 
 class TicketSerializer(serializers.ModelSerializer):
 
-    image = Base64OrImageField(required=False, allow_null=True)
+    # Obligatoria al crear; en actualizaciones parciales (PATCH) no hace falta enviarla
+    image = Base64OrImageField(required=True, allow_null=False)
 
     class Meta:
         model = Ticket
@@ -36,7 +37,6 @@ class TicketSerializer(serializers.ModelSerializer):
         
         read_only_fields = ('uuid', 'id', 'user')
 
-    # Opcional: Validación extra para asegurar que se sube una imagen
     def validate_image(self, value):
         if not value:
             raise serializers.ValidationError("Es obligatorio subir una imagen del ticket.")
