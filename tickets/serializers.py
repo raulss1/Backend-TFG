@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from .models import Ticket
-from drf_extra_fields.fields import Base64ImageField
 import base64
 import uuid
 from django.core.files.base import ContentFile
