@@ -3,8 +3,10 @@
 <div align="center">
 
 [![ULPGC](https://img.shields.io/badge/ULPGC-TFG%202025--2026-004B97)](https://www.ulpgc.es/)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)](https://www.docker.com/)
+[![CI](https://github.com/raulss1/Backend-TFG/actions/workflows/ci.yml/badge.svg)](https://github.com/raulss1/Backend-TFG/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **DataTicket** es una plataforma integral para la digitalización y auditoría de gastos, combinando el procesamiento de lenguaje natural y visión artificial (LayoutLMv3) para la extracción automática de datos a partir de tickets y facturas.
 
@@ -51,116 +53,138 @@ Desarrollada con Django y Django REST Framework (DRF), esta API actúa como el p
 - **Persistencia y Lógica Relacional:** Mapeo y almacenamiento de los datos extraídos en una base de datos PostgreSQL. Administra entidades complejas como perfiles de usuario extendidos, solicitudes de elevación de privilegios (Role Requests) e invitaciones a grupos de trabajo.
 - **Motor Analítico Ligero:** En lugar de enviar grandes volúmenes de datos en crudo al cliente, la API cuenta con endpoints específicos que utilizan funciones de agregación del ORM de Django (como `Sum`). Esto permite calcular totales mensuales, segmentación por empresas y gastos por equipo directamente en la base de datos, entregando respuestas JSON altamente optimizadas para renderizar los dashboards.
 
-## Requisitos de Instalación
+## Requisitos
 
-Para asegurar el funcionamiento óptimo del proyecto, se recomiendan los siguientes requisitos:
+- **Con Docker (recomendado):** Docker 24+ y Docker Compose v2.
+- **Sin Docker:** Python 3.11 y PostgreSQL 15.
+- **Servicios externos:** una cuenta de [Cloudinary](https://cloudinary.com/) (imágenes), una cuenta SMTP para los emails de verificación (p. ej. Gmail con contraseña de aplicación) y el microservicio de IA (ver más abajo).
 
-- **Hardware**: 
-  - **GPU**: NVIDIA con soporte CUDA (mínimo 4GB VRAM) altamente recomendada para la inferencia de LayoutLMv3.
-  - **RAM**: Mínimo 8GB (recomendado 16GB) debido al consumo de los modelos de Deep Learning.
-- **Software y Versiones**:
-  - **Python**: 3.10 o superior.
-  - **Docker**: v24.0.5 o superior.
-  - **Docker Compose**: v2.20.0 o superior.
-  - **Sistema Operativo**: Linux (Ubuntu 22.04 recomendado) o Windows con WSL2.
+> El modelo LayoutLMv3 **no** se ejecuta en este backend, sino en un microservicio aparte. Los requisitos de GPU (NVIDIA con CUDA, ≥ 4 GB de VRAM) y de RAM (≥ 8 GB, recomendados 16 GB) aplican a ese servicio, no a la API.
 
-## Estructura del Repositorio
+## Estructura del repositorio
 
 ```text
-ProyectoTFG/
-├── backend/                # Microservicio principal (Django + DRF)
-│   ├── backend/            # Configuración del proyecto Django
-│   ├── tickets/            # Aplicación para gestión de tickets y extracción
-│   ├── users/              # Aplicación para gestión de perfiles y grupos
-│   ├── manage.py           # Script de gestión de Django
-│   ├── requirements.txt    # Dependencias del backend
-│   └── Dockerfile          # Definición del contenedor del backend
-├── FastApi_main.py         # Punto de entrada del microservicio de IA (FastAPI)
-├── docker-compose.yml      # Orquestación de servicios (DB, API, IA, Web)
-├── .env                    # Variables de entorno (necesario configurar)
-└── README.md               # Documentación del proyecto
+Backend-TFG/
+├── backend/                 # Configuración del proyecto Django
+│   ├── settings.py          # Configuración (lee las variables de .env)
+│   └── settings_test.py     # Configuración aislada para los tests
+├── tickets/                 # App de tickets: subida, extracción con IA y estadísticas
+├── users/                   # App de usuarios: perfiles, roles, grupos e invitaciones
+├── tests/                   # Tests de la API (pytest)
+├── manage.py
+├── requirements.txt         # Dependencias de la API
+├── requirements-dev.txt     # Dependencias de desarrollo y tests
+├── Dockerfile               # Imagen de la API
+├── docker-compose.yml       # PostgreSQL + API
+└── .env.example             # Plantilla de variables de entorno
 ```
 
-## Instalación y Funcionamiento
+## Instalación y puesta en marcha
 
 ### 1. Clonar el repositorio
 
 ```bash
-git clone <url-del-repositorio>
-cd ProyectoTFG
+git clone https://github.com/raulss1/Backend-TFG.git
+cd Backend-TFG
 ```
 
-### 2. Configurar variables de entorno
+### 2. Configurar las variables de entorno
 
-Crea un archivo `.env` en el directorio `backend/` con los valores requeridos 
-para Cloudinary, base de datos, email y configuración de Django. 
-Consulta `settings.py` para ver las claves necesarias.
-
-### 3. Levantar el backend
+Copia la plantilla a un archivo `.env` **en la raíz del repositorio** (junto a `manage.py` y `docker-compose.yml`) y rellena los valores:
 
 ```bash
-cd backend
+cp .env.example .env
+```
+
+`.env.example` documenta todas las variables: clave de Django, base de datos, Cloudinary, email, URL del servicio de IA y URLs de los frontends. El archivo `.env` está en `.gitignore` y nunca debe subirse al repositorio.
+
+> Para desarrollar sin servidor de correo, añade `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` y los emails de verificación se mostrarán en la consola.
+
+### 3a. Arrancar con Docker Compose (recomendado)
+
+```bash
+docker compose up --build
+```
+
+Esto levanta PostgreSQL 15 y la API, espera a que la base de datos esté lista y aplica las migraciones automáticamente. La API queda disponible en `http://localhost:8000`.
+
+Para crear un usuario administrador:
+
+```bash
+docker compose exec api python manage.py createsuperuser
+```
+
+Para parar los servicios: `docker compose down` (añade `-v` para borrar también los datos de la base de datos).
+
+### 3b. Arrancar sin Docker
+
+Con PostgreSQL en marcha y `DB_HOST=localhost` en `.env`:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # En Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
 python manage.py runserver localhost:8000
 ```
 
-La API REST quedará disponible en `http://localhost:8000`.
+### 4. Microservicio de IA (FastAPI + LayoutLMv3)
 
----
+La extracción de datos la hace un microservicio FastAPI con el modelo LayoutLMv3 que se ejecuta en un servidor con GPU. **Su código no forma parte de este repositorio.** El backend se comunica con él por HTTP a través de la variable `AI_SERVICE_URL`:
 
-### 4. Levantar el microservicio de IA (FastAPI)
+| Cómo se ejecuta la API | Valor de `AI_SERVICE_URL` |
+|---|---|
+| Sin Docker | `http://localhost:8002/predict/` |
+| Con Docker Compose | `http://host.docker.internal:8002/predict/` |
 
-El modelo LayoutLMv3 se ejecuta en un servidor remoto con GPU. 
-Los pasos para ponerlo en marcha son los siguientes:
+En ambos casos se espera que el servicio de IA sea accesible en el puerto `8002` de la máquina local. Si el modelo corre en un servidor remoto, la forma más sencilla es un túnel SSH que redirija ese puerto local al puerto de la API de FastAPI en el servidor (`ssh -L 8002:localhost:8000 …`).
 
-#### 4.1. Conectar al servidor e iniciar el contenedor
+Contrato que espera el backend:
 
-```bash
-ssh raulsanchez@<ip_servidor>
-docker start -ai raulsanchez
-```
+- **Petición:** `POST /predict/` con `multipart/form-data` y la imagen en el campo `file`.
+- **Respuesta:**
 
-#### 4.2. Navegar al directorio del proyecto e iniciar la API
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "company": "…", "cif": "…", "invoice_number": "…", "date": "…",
+      "total": "…", "igic": "…", "base_amount": "…"
+    },
+    "annotated_image": "<imagen anotada en base64>"
+  }
+  ```
 
-Una vez dentro del contenedor, selecciona una GPU disponible e inicia el servidor:
+Si el servicio de IA no responde, el ticket se guarda igualmente con los campos vacíos para que el usuario pueda completarlos a mano.
 
-```bash
-cd opt/qaisc/home/raulsanchez/Layout/FastAPI
-CUDA_VISIBLE_DEVICES=3 python main.py
-```
-
-> **Nota:** Sustituye `3` por el índice de la GPU disponible en ese momento. 
-> Puedes consultar el estado de las GPUs con `nvidia-smi` antes de lanzar el proceso.
-
-#### 4.3. Crear el túnel SSH
-
-En tu **máquina local** (sin cerrar la sesión anterior), abre una nueva terminal 
-y establece el túnel para redirigir el puerto de la API al entorno local:
+## Tests
 
 ```bash
-ssh -L 8002:<ip_contenedor_docker>:8000 raulsanchez@<ip_servidor>
+pip install -r requirements-dev.txt
+pytest
 ```
 
-A partir de este momento, el microservicio de IA estará accesible localmente 
-en `http://localhost:8002`, que es el endpoint que el backend de Django 
-utiliza para delegar las peticiones de extracción.
-
----
+Los tests usan una configuración propia (`backend/settings_test.py`) con SQLite en memoria, almacenamiento local y email en memoria, así que **no necesitan** PostgreSQL, Cloudinary, SMTP ni el servicio de IA. Se ejecutan automáticamente en cada push y pull request mediante GitHub Actions.
 
 ## Acceso a los servicios
 
-| Servicio        | URL                          |
-|-----------------|------------------------------|
-| Backend API     | `http://localhost:8000`      |
-| FastAPI (IA)    | `http://localhost:8002`      |
+| Servicio | URL |
+|---|---|
+| Backend API | `http://localhost:8000/api/` |
+| Panel de administración de Django | `http://localhost:8000/admin/` |
+| Microservicio de IA (FastAPI) | `http://localhost:8002` |
 
-## Información sobre el Deploy
+## Despliegue en producción
 
-El despliegue está optimizado para entornos de contenedores utilizando **Docker Compose**. 
+- **Almacenamiento:** las imágenes de tickets y avatares se guardan en **Cloudinary**, por lo que persisten fuera del contenedor.
+- **Base de datos:** PostgreSQL 15 con volumen persistente (`postgres_data`).
+- **Configuración** (todo mediante variables de entorno en `.env`):
+  - `DEBUG=False`.
+  - `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` y `CSRF_TRUSTED_ORIGINS` con los dominios definitivos (separados por comas).
+  - Un `SECRET_KEY` largo y aleatorio, distinto del de desarrollo.
+- **Pendiente de ajustar en `settings.py` si se dispone de HTTPS:** `JWT_AUTH_SECURE=True` en `REST_AUTH` y `ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"`.
+- El contenedor usa el servidor de desarrollo de Django (`runserver`); para producción se recomienda sustituirlo por Gunicorn o Uvicorn.
 
-- **Almacenamiento**: Se utiliza **Cloudinary** para el manejo de archivos multimedia (imágenes de tickets y avatares), garantizando persistencia fuera del contenedor.
-- **Base de Datos**: PostgreSQL 15 configurado con volúmenes persistentes.
-- **Producción**: 
-  - Se recomienda el uso de un servidor con soporte para **NVIDIA Container Toolkit** si se desea aprovechar la aceleración por GPU.
-  - Cambiar `DEBUG=False` en las variables de entorno de Django.
-  - Configurar `ALLOWED_HOSTS` y `CORS_ALLOWED_ORIGINS` con los dominios definitivos.
-  - Configurar `REST_AUTH` para usar cookies seguras (`JWT_AUTH_SECURE=True`) si se dispone de HTTPS.
+## Licencia
+
+Este proyecto se distribuye bajo la licencia [MIT](LICENSE).
