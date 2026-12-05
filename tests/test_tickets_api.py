@@ -84,6 +84,25 @@ class TestTicketUpdate:
 
 
 @pytest.mark.django_db
+class TestTicketDelete:
+    def test_user_can_delete_own_ticket(self, auth_client, user, make_ticket):
+        ticket = make_ticket(user)
+
+        response = auth_client.delete(f'/api/delete/{ticket.uuid}/')
+
+        assert response.status_code == 204
+        assert not Ticket.objects.filter(pk=ticket.pk).exists()
+
+    def test_cannot_delete_another_users_ticket(self, auth_client, other_user, make_ticket):
+        ticket = make_ticket(other_user)
+
+        response = auth_client.delete(f'/api/delete/{ticket.uuid}/')
+
+        assert response.status_code == 404
+        assert Ticket.objects.filter(pk=ticket.pk).exists()
+
+
+@pytest.mark.django_db
 class TestTicketUpload:
     def test_upload_stores_fields_extracted_by_ai(self, auth_client, user, ticket_image):
         extracted = {

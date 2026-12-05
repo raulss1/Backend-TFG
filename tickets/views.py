@@ -66,8 +66,8 @@ def get_user_ticket(request, ticket_uuid):
 
 @api_view(['DELETE'])
 def delete_user_ticket(request, ticket_uuid):
-    ticket = get_object_or_404(Ticket, uuid=ticket_uuid)
-    Ticket.delete(ticket)
+    ticket = get_object_or_404(Ticket, uuid=ticket_uuid, user=request.user)
+    ticket.delete()
 
     return Response(status=status.HTTP_204_NO_CONTENT)
 
